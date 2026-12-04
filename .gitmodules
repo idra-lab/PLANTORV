@@ -6,4 +6,4 @@
 	url = git@github.com:fzi-forschungszentrum-informatik/cartesian_controllers.git
 [submodule "llm_interface"]
 	path = llm_interface
-	url = git@github.com:idra-lab/llm_interface
+	url = https://github.com/idra-lab/llm_interface.git
