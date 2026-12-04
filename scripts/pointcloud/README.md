@@ -1,24 +1,22 @@
-# Point-cloud semantic segmentation
+# Point clouds
 
-This guide covers giving every 3D point of a Femto Mega RGB-D frame a semantic class.
-There are two independent ways to do it. Pick one, then follow only that section.
+Scripts that turn a Femto Mega RGB-D frame into a point cloud and label it:
 
-|                    | Route A: Open3D-ML                              | Route B: Pointcept                                    |
-|--------------------|-------------------------------------------------|-------------------------------------------------------|
-| Models             | RandLA-Net or Point Transformer v1, S3DIS       | Point Transformer V3 (PTv3), S3DIS                    |
-| Environment        | plantorv `.venv`                                | `.venv` to export, conda env to run the model         |
-| Input              | one RGB + depth image pair                      | whole dataset folders exported to Pointcept's format  |
-| Output             | label image, confidence image, coloured `.ply`  | label image, confidence, coloured `.ply`, `summary.csv` |
-| Speed (RTX 4070 Ti)| seconds per frame                               | ~0.2 s per frame single pass; ~47 s for the full test |
-| Status             | works, but see [known problems](#known-problems) | works, but see [known problems](#known-problems)      |
+- [cluster_pcd.py](cluster_pcd.py) builds the coloured cloud, removes planes and clusters the rest
+  geometrically. See [Geometric point clouds](#geometric-point-clouds).
+- [segment_pcd.py](segment_pcd.py), [export_pointcept_scenes.py](export_pointcept_scenes.py) and
+  [segment_pointcept_scenes.py](segment_pointcept_scenes.py) give every 3D point a semantic class.
 
-Both routes use models trained on **S3DIS**, which has 13 indoor room classes: `ceiling`,
-`floor`, `wall`, `beam`, `column`, `window`, `door`, `table`, `chair`, `sofa`, `bookcase`,
-`board`, `clutter`. Plants have no class of their own: at best they come out as
-`clutter`.
+All of them need Open3D, which lives in a separate environment, `.venv-o3dml`; see
+[Why there are two environments](#why-there-are-two-environments). The cloud itself is built
+by `mapping/rgbd_pointcloud.py` (see [mapping/](../../mapping/README.md)).
 
+- [Why there are two environments](#why-there-are-two-environments)
+- [Geometric point clouds](#geometric-point-clouds)
+- [Semantic segmentation](#semantic-segmentation)
 - [Which environment runs what](#which-environment-runs-what)
 - [Route A: Open3D-ML](#route-a-open3d-ml)
+  - [Route A options](#route-a-options)
 - [Route B: Pointcept PTv3](#route-b-pointcept-ptv3)
   - [B1. Create the Pointcept environment (once)](#b1-create-the-pointcept-environment-once)
   - [B2. Download the PTv3 weights (once)](#b2-download-the-ptv3-weights-once)
@@ -29,22 +27,91 @@ Both routes use models trained on **S3DIS**, which has 13 indoor room classes: `
 - [Troubleshooting the Pointcept install](#troubleshooting-the-pointcept-install)
 - [File map](#file-map)
 
+## Why there are two environments
+
+Everything runs in `.venv` except the point-cloud scripts in this folder. Those need a second
+environment, and the reason is a pin that cannot be reconciled:
+
+| | needs |
+| --- | --- |
+| SAM 3 (through Ultralytics, which imports `torch.nn.attention`) | torch >= 2.3 |
+| transformers 5, for the local image-capable models | torch >= 2.5 |
+| `open3d.ml.torch`, which ships precompiled PyTorch ops | torch 2.2.* exactly |
+
+Open3D 0.19 is the newest release and is built against torch 2.2.2; it raises
+`Version mismatch: Open3D needs PyTorch version 2.2.*` on anything else. No Open3D
+built against a newer torch exists, so one environment cannot satisfy both. `.venv`
+therefore holds torch 2.5.1 and everything else, and `.venv-o3dml` freezes torch 2.2.2
+for the point-cloud work:
+
+```bash
+make install-o3dml
+.venv-o3dml/bin/python -m scripts.pointcloud.segment_pcd --model randlanet ...
+.venv-o3dml/bin/python -m scripts.pointcloud.cluster_pcd ...
+```
+
+Open3D is not installed in `.venv` at all, so every script in this folder runs in
+`.venv-o3dml` (or, for the Pointcept model itself, in its conda environment). The
+`mapping` package resolves its Open3D-backed helpers lazily, so the pipeline stages, the
+depth estimators and the evaluation all import and run without it.
+
+## Geometric point clouds
+
+Create a coloured point cloud from a Femto Mega RGB/depth pair. The command aligns
+the raw depth frame to the RGB camera before passing both images and the calibrated
+RGB intrinsics to Open3D:
+
+```bash
+.venv-o3dml/bin/python -m scripts.pointcloud.cluster_pcd \
+  dataset/rgb/rgb_dataset_1.png \
+  dataset/depth/depth_dataset_1.png \
+  --output results/scene_1.ply \
+  --cluster-output results/scene_1_clusters.ply \
+  --labels-output results/scene_1_geometric_labels.npy
+```
+
+Use `--no-visualize` on a headless machine. If the stored depth values are not
+millimetres, pass their conversion factor with `--depth-unit-scale`. Plane RANSAC
+and DBSCAN can be tuned with `--plane-distance`, `--min-plane-points`,
+`--cluster-eps`, and `--cluster-min-points`. In the saved label image, clusters are
+numbered from `0`, unclustered/background pixels are `-1`, and planes start at `-2`.
+
+## Semantic segmentation
+
+This guide covers giving every 3D point of a Femto Mega RGB-D frame a semantic class.
+There are two independent ways to do it. Pick one, then follow only that section.
+
+|                    | Route A: Open3D-ML                              | Route B: Pointcept                                    |
+|--------------------|-------------------------------------------------|-------------------------------------------------------|
+| Models             | RandLA-Net or Point Transformer v1, S3DIS       | Point Transformer V3 (PTv3), S3DIS                    |
+| Environment        | plantorv `.venv-o3dml`                          | `.venv-o3dml` to export, conda env to run the model   |
+| Input              | one RGB + depth image pair                      | whole dataset folders exported to Pointcept's format  |
+| Output             | label image, confidence image, coloured `.ply`  | label image, confidence, coloured `.ply`, `summary.csv` |
+| Speed (RTX 4070 Ti)| seconds per frame                               | ~0.2 s per frame single pass; ~47 s for the full test |
+| Status             | works, but see [known problems](#known-problems) | works, but see [known problems](#known-problems)      |
+
+Both routes use models trained on **S3DIS**, which has 13 indoor room classes: `ceiling`,
+`floor`, `wall`, `beam`, `column`, `window`, `door`, `table`, `chair`, `sofa`, `bookcase`,
+`board`, `clutter`. Plants have no class of their own: at best they come out as
+`clutter`.
+
 ## Which environment runs what
 
 | Step                                 | Environment                          | Activate with                                   |
 |--------------------------------------|--------------------------------------|-------------------------------------------------|
-| Route A (`segment_pcd.py`)           | plantorv `.venv`                     | `source .venv/bin/activate`                     |
-| Route B export (`export_pointcept_scenes.py`) | plantorv `.venv`            | `source .venv/bin/activate`                     |
+| Geometric clustering (`cluster_pcd.py`) | plantorv `.venv-o3dml`            | `source .venv-o3dml/bin/activate`               |
+| Route A (`segment_pcd.py`)           | plantorv `.venv-o3dml`               | `source .venv-o3dml/bin/activate`               |
+| Route B export (`export_pointcept_scenes.py`) | plantorv `.venv-o3dml`      | `source .venv-o3dml/bin/activate`               |
 | Route B model run (`segment_pointcept_scenes.py` or `tools/test.py`) | conda `pointcept-torch2.5.0-cu12.4` | `conda activate pointcept-torch2.5.0-cu12.4` |
 
-The two environments don't mix: `.venv` has no Pointcept CUDA extensions, and the conda
+The environments don't mix: `.venv-o3dml` has no Pointcept CUDA extensions, and the conda
 env has no plantorv camera calibration. Always set `PYTHONNOUSERSITE=1` when using the
 conda env. Otherwise Python picks up the pip in `~/.local/lib/python3.10/site-packages`
 ahead of the environment's own.
 
 ## Route A: Open3D-ML
 
-Run from the repository root in `.venv`.
+Run from the repository root in `.venv-o3dml` (`make install-o3dml` creates it).
 
 ```bash
 python3 scripts/install_models.py pointtransformer_s3dis   # or randlanet_s3dis
@@ -62,10 +129,69 @@ python3 -m scripts.pointcloud.segment_pcd \
 
 For RandLA-Net, swap in `models/randla_net/randlanet_s3dis.yml` and
 `randlanet_s3dis_202201071330utc.pth`; it also runs with `--device cpu`. The other flags
-are described under *Point-cloud semantic segmentation* in the [main README](../../README.md).
+are described under [Route A options](#route-a-options).
 
 Before trusting these results, read [known problem 4](#known-problems): the z-up rotation
 in this script turns the cloud upside down.
+
+### Route A options
+
+`segment_pcd.py` selects the Open3D-ML architecture from `model.name` in the
+configuration file. The same interface therefore works with either RandLA-Net
+or PointTransformer; no model-specific command-line flag is needed. Model files are not
+checked in under `models/`.
+
+Install the supported RandLA-Net S3DIS checkpoint and matching Open3D configuration, then
+run CPU or GPU inference:
+
+```bash
+python3 scripts/install_models.py randlanet_s3dis
+.venv-o3dml/bin/python -m scripts.pointcloud.segment_pcd \
+  dataset/rgb/rgb_dataset_1.png \
+  dataset/depth/depth_dataset_1.png \
+  --config models/randla_net/randlanet_s3dis.yml \
+  --checkpoint models/randla_net/randlanet_s3dis_202201071330utc.pth \
+  --device gpu \
+  --semantic-output results/randla_semantic.ply \
+  --labels-output results/randla_labels.npy \
+  --confidence-output results/randla_confidence.npy
+```
+
+Use `--device cpu` instead if CUDA is unavailable. PointTransformer S3DIS is installed
+the same way, into `models/point_transformer/`, and needs `--device gpu`:
+
+```bash
+python3 scripts/install_models.py pointtransformer_s3dis
+.venv-o3dml/bin/python -m scripts.pointcloud.segment_pcd \
+  dataset/rgb/rgb_dataset_1.png \
+  dataset/depth/depth_dataset_1.png \
+  --config models/point_transformer/pointtransformer_s3dis.yml \
+  --checkpoint models/point_transformer/pointtransformer_s3dis_202109241350utc.pth \
+  --device gpu \
+  --semantic-output results/pointtransformer_semantic.ply \
+  --labels-output results/pointtransformer_labels.npy \
+  --confidence-output results/pointtransformer_confidence.npy
+```
+
+The interface transparently handles Open3D 0.19's PointTransformer inference
+limitations: it uses a single-cloud batch, moves the complete batch to CUDA,
+and pads KNN neighborhoods when deep encoder levels contain fewer than 16
+points. Open3D's KNN and furthest-point sampling operations for this model are
+CUDA-only, so `--device cpu` is rejected with an explanatory error.
+
+The outputs are:
+
+- `--semantic-output`: point cloud colored by predicted semantic class.
+- `--labels-output`: `int32` image containing a class ID for every valid-depth
+  pixel and `-1` where no point exists.
+- `--confidence-output`: `float32` image containing the highest class score for
+  every valid-depth pixel and `0` where no point exists.
+- `--output`: optional original RGB point cloud before semantic coloring.
+
+Add `--no-visualize` on a headless machine. By default, camera-frame points are
+rotated into a gravity-aligned Z-up frame before inference; pass `--no-z-up` to
+disable that rotation. `--depth-unit-scale` and `--depth-trunc` have the same
+meaning as in the [geometric point-cloud command](#geometric-point-clouds).
 
 ## Route B: Pointcept PTv3
 
@@ -138,7 +264,7 @@ Pointcept v1.7.0 without any key conversion.
 
 Pointcept can't read PNGs. It reads one folder of `.npy` arrays per scene.
 `export_pointcept_scenes.py` builds those folders with the same point-cloud generator as
-`segment_pcd.py`. Run in `.venv` from the repository root:
+`segment_pcd.py`. Run in `.venv-o3dml` from the repository root:
 
 ```bash
 python3 -m scripts.pointcloud.export_pointcept_scenes dataset                  # 151 frames, ~36 s
@@ -316,11 +442,13 @@ The label image is in the **aligned depth grid** (`aligned_shape`, 640×360 for
 
 | Path                                                               | What it is                                             |
 |--------------------------------------------------------------------|--------------------------------------------------------|
+| `scripts/pointcloud/cluster_pcd.py`                                | RGB-D pair → coloured cloud, planes and geometric clusters |
 | `scripts/pointcloud/segment_pcd.py`                                | Route A: RGB-D pair → Open3D-ML segmentation           |
 | `scripts/pointcloud/export_pointcept_scenes.py`                    | Route B: RGB-D dataset → Pointcept scene folders        |
 | `scripts/pointcloud/segment_pointcept_scenes.py`                   | Route B: fast single-pass run, or outputs from existing predictions |
 | `results/pointcept/<split>/`                                       | Route B outputs of `segment_pointcept_scenes.py`        |
-| `mapping/rgbd_pointcloud.py`                                       | point-cloud generator shared by both routes            |
+| `mapping/rgbd_pointcloud.py`                                       | point-cloud generator shared by every script here      |
+| `mapping/geometric_clustering.py`                                  | plane removal and DBSCAN clustering for `cluster_pcd.py` |
 | `models/point_transformer/`, `models/randla_net/`                  | Route A weights and configs                            |
 | `models/Pointcept/`                                                | Pointcept clone (untracked)                            |
 | `models/Pointcept/environment.yml`                                 | fixed conda environment (untracked edit)               |
