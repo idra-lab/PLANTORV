@@ -21,7 +21,6 @@ api/mapping
 :maxdepth: 2
 :caption: LLM backbone
 
-llm_backbone
 api/llm_interface
 ```
 

@@ -74,7 +74,8 @@ docs-serve: docs-api
 docs-api:
 	for pkg in $(DOC_PACKAGES); do \
 		$(SPHINX_APIDOC) -f -e -M --implicit-namespaces -o docs/api $$pkg \
-			"$$pkg/conf" "$$pkg/examples" "$$pkg/__pycache__" "$$pkg/run_evaluation_old.py"; \
+			"$$pkg/conf" "$$pkg/examples" "$$pkg/__pycache__" "$$pkg/run_evaluation_old.py" \
+			"$$pkg/docs" "llm_interface/utility"; \
 	done
 	rm -f docs/api/modules.rst
 
