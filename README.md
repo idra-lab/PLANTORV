@@ -44,6 +44,10 @@ the remote scene annotator uses the same layer.
 
 ## Table of Contents
 
+- [Table of Contents](#table-of-contents)
+- [How it works](#how-it-works)
+  - [Architecture](#architecture)
+  - [Example on one frame](#example-on-one-frame)
 - [Requirements](#requirements)
 - [Setup](#setup)
   - [Install dependencies](#install-dependencies)
@@ -53,7 +57,79 @@ the remote scene annotator uses the same layer.
 - [Repository layout](#repository-layout)
 - [PLANTOR integration](#plantor-integration)
 - [Citing](#citing)
+  - [BibTeX](#bibtex)
+  - [APA](#apa)
 - [Development](#development)
+
+## How it works
+
+### Architecture
+
+[![The PLANTORV pipeline: a VLM enumerates the objects, SAM segments them, an annotation VLM describes them, and metric depth places them, giving object-centric representations for task planning](docs/assets/diagram.png)](docs/assets/diagram.pdf)
+
+*From the paper; click for the PDF.* How the blocks map onto the code:
+
+| block in the figure | code | stage |
+|---------------------|------|-------|
+| Semantic Preconditioning VLM, Enumerated Objects | `ConceptInventory` in [scene_understanding/](scene_understanding/README.md) | `pipeline/segment.py` |
+| SAM, Instance Masks | `SAM3Model` or `VLM1Model` in [segmentation/](segmentation/README.md); `SAMModel` and `FastSAMModel` segment without the enumeration step | `pipeline/segment.py` |
+| Annotation VLM | `GPTAnnotator`, or the local `DAMAnnotator`, in [scene_understanding/](scene_understanding/README.md) | `pipeline/annotate.py` |
+| Metric Depth, Centroid Estimation, Geometric-Semantic Association | [depth/](depth/README.md) and [mapping/](mapping/README.md) | `pipeline/estimate_depth.py` |
+| Object-Centric Representations | `output_img<N>.json`: tag, description, box, distance and 3D point per object | |
+| Task Planning | [PLANTOR](#plantor-integration) | |
+
+Each stage writes its result to disk and the next one reads it, so any stage can be rerun
+with another model without redoing the ones before it. Both VLMs go through the
+[LLM backbone](LLM/README.md), so the provider is a configuration file.
+
+### Example on one frame
+
+`dataset/rgb/rgb_dataset_20.png` through the whole pipeline. Segmentation used VLM1 2B
+with SAM 2.1 (`segmentation/conf/vlm1-2b.yaml`), the concepts and the annotations came from
+GPT-5.2, and depth came from the sensor with the default `bbox-center` association:
+
+<p align="center">
+  <img src="docs/assets/example_input.jpg" width="33%" alt="Input RGB frame: a robotic arm and three Lego blocks on a table">
+  <img src="docs/assets/example_segmentation.jpg" width="33%" alt="Segmentation: one coloured, numbered mask per object">
+  <img src="docs/assets/example_annotation.jpg" width="33%" alt="Annotation: each object's box, tag and distance from the camera">
+</p>
+
+1. **Input** (left). One RGB frame from the Femto Mega.
+2. **Segmentation** (middle). The VLM named four things, `silver robotic arm`,
+   `red lego wall`, `green lego tower` and `blue lego block`. VLM1 found one box for each
+   and SAM turned each box into a mask.
+3. **Annotation and depth** (right). The annotator gave each object a tag and a
+   description, and the depth stage a distance and a 3D point in the camera frame. The cross
+   marks where the depth was read: the centre of the bounding box, which is why the arm's
+   cross falls between its links. `--depth-association mask-median` reads it from the mask
+   instead.
+
+This is what the frame's `output_img20.json` holds for the blue block (abridged):
+
+```json
+"mask_2": {
+    "tag": "Small blue Lego block",
+    "description": "The small blue Lego block is near the front center of the table, positioned in front of the wide red Lego block and to the left of the green Lego block. It is also to the right of the robotic arm.",
+    "bbox": [940, 703, 105, 160],
+    "object_depth_mm": 725.71,
+    "object_point_camera_m": [0.019, 0.163, 0.726],
+    "object_point_pixel": [992, 783]
+}
+```
+
+To reproduce it, or redraw it with another model, run the stages on that one frame and render
+the three images with [scripts/render_pipeline_example.py](scripts/render_pipeline_example.py):
+
+```bash
+mkdir -p one_image && cp dataset/rgb/rgb_dataset_20.png one_image/
+python3 -m pipeline.segment --input-dir one_image --output-dir output_example \
+    --segmenter-config segmentation/conf/vlm1-2b.yaml
+python3 -m pipeline.annotate --input-dir output_example/output_segmentation --output-dir output_example
+python3 -m pipeline.estimate_depth --input-dir output_example/output_segmentation --output-dir output_example
+python3 scripts/render_pipeline_example.py output_example --frame 20   # writes docs/assets/example_*.jpg
+```
+
+Add `--device cpu` to the three stages on a machine without CUDA.
 
 ## Requirements
 

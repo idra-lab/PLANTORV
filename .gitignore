@@ -52,6 +52,9 @@ Thumbs.db
 # Images
 *.png
 *.jpg
+# Figures the README embeds.
+!docs/assets/*.jpg
+!docs/assets/*.png
 *.jpeg
 *.gif
 *.bmp
