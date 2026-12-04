@@ -131,7 +131,7 @@ class ConceptInventory:
     prompt : str
         Scene inventory instructions, with ``%%EXAMPLES%%`` and ``%%TASK%%`` sentinels.
     refinement_prompt : str
-        Instructions used by the parked refinement loop of ``SAM3Model``.
+        Instructions used by the parked refinement loop of ``ConceptSegmentationModel``.
     examples : str
         The few-shot phrasing pairs, rendered as they are injected in the prompts.
     save_dir : Path or None

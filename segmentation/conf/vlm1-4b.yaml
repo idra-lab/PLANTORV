@@ -1,0 +1,21 @@
+# Concept segmentation with Ultralytics VLM1 as the detector: the VLM of
+# LLM_CONFIG_FILE names what is in the scene, VLM1 finds a box for every instance
+# of each phrase, and the SAM checkpoint turns each box into a mask.
+#
+# VLM1 is hosted only: every frame is uploaded to api.ultralytics.com. The key is
+# read from the environment variable API_KEY_NAME names, in .env or the shell.
+MODEL: "vlm1"
+CHECKPOINT: "models/sam/sam2.1_l.pt"
+LLM_CONFIG_FILE: "LLM/conf/azure_gpt52.yaml"
+EXAMPLES_FILE: "scene_understanding/conf/concept_prompts.yaml"
+
+VLM_MODEL: "vlm-4b"
+API_KEY_NAME: "ULTRALYTICS_API_KEY"
+
+# Constructor arguments shared with SAM 3 (ConceptSegmentationModel).
+MERGE_GAP: 5
+
+# Forwarded to the SAM box predictor. conf 0 keeps a mask for every box.
+SEGMENTATION_CONFIG:
+  imgsz: 1024
+  conf: 0.0

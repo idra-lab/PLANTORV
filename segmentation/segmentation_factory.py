@@ -8,8 +8,9 @@ decide which masks are kept -- so swapping model means pointing
 
 Recognised keys::
 
-    MODEL               Backend: "sam", "fastsam" or "sam3". Inferred from
-                        CHECKPOINT when absent.
+    MODEL               Backend: "sam", "fastsam", "sam3" or "vlm1". Inferred
+                        from CHECKPOINT when absent, except for "vlm1", whose
+                        checkpoint is an ordinary SAM one.
     CHECKPOINT          Path of the weights.
     SEGMENTATION_CONFIG Arguments forwarded to the backend as-is (points_stride for
                         SAM, conf/iou/imgsz for FastSAM and SAM 3).
@@ -21,7 +22,15 @@ build its :class:`~scene_understanding.inventory.ConceptInventory`::
     LLM_CONFIG_FILE     The LLM YAML configuration of that VLM.
     EXAMPLES_FILE       Phrasing examples steering the concepts.
     TASK                The task the robot has to carry out.
-    MERGE_GAP, CONCEPTS Passed to SAM3Model as they are.
+    MERGE_GAP, CONCEPTS Passed to the backend as they are.
+
+VLM1 reads the same keys as SAM 3, with a SAM 1 or SAM 2 CHECKPOINT turning the
+detector's boxes into masks, plus the settings of the Ultralytics API::
+
+    VLM_MODEL           "vlm-2b" or "vlm-4b".
+    API_KEY_NAME        Environment variable holding the API key.
+    ENDPOINT, TIMEOUT, MAX_RETRY, MIN_CONFIDENCE
+                        Passed to VLM1Model as they are.
 """
 
 from pathlib import Path
@@ -45,6 +54,9 @@ MODEL_ALIASES = {
     "fast_sam": "fastsam",
     "sam3": "sam3",
     "sam_3": "sam3",
+    "vlm1": "vlm1",
+    "vlm_1": "vlm1",
+    "ultralytics_vlm": "vlm1",
 }
 
 # Checkpoint names that pick a backend on their own, checked as suffixes so that a
@@ -56,6 +68,17 @@ CHECKPOINT_MARKERS = (("fastsam", "fastsam"), ("sam3.pt", "sam3"))
 SAM3_CONSTRUCTOR_KEYS = ("MERGE_GAP", "CONCEPTS")
 # The SAM 3 keys that configure the VLM inventory rather than SAM 3 itself.
 SAM3_INVENTORY_KEYS = ("TASK", "EXAMPLES_FILE")
+# VLM1 takes everything SAM 3 does, plus the settings of the Ultralytics API.
+VLM1_CONSTRUCTOR_KEYS = SAM3_CONSTRUCTOR_KEYS + (
+    "VLM_MODEL",
+    "API_KEY_NAME",
+    "ENDPOINT",
+    "TIMEOUT",
+    "MAX_RETRY",
+    "MIN_CONFIDENCE",
+)
+# Backends that segment what a VLM inventory names.
+CONCEPT_MODELS = {"sam3": SAM3_CONSTRUCTOR_KEYS, "vlm1": VLM1_CONSTRUCTOR_KEYS}
 
 
 def normalize_model(model: str) -> str:
@@ -69,7 +92,7 @@ def normalize_model(model: str) -> str:
     Returns
     -------
     str
-        ``"sam"``, ``"fastsam"`` or ``"sam3"``.
+        ``"sam"``, ``"fastsam"``, ``"sam3"`` or ``"vlm1"``.
 
     Raises
     ------
@@ -147,6 +170,11 @@ def resolve_class(model: str) -> Type[SegmentationModel]:
 
         return SAM3Model
 
+    if name == "vlm1":
+        from segmentation.vlm1_model import VLM1Model
+
+        return VLM1Model
+
     from segmentation.sam_model import SAMModel
 
     return SAMModel
@@ -215,17 +243,17 @@ def create_segmenter(
     }
 
     # Every backend takes its checkpoint first, under a name of its own
-    # (``sam_checkpoint``, ``fastsam_checkpoint``, ``sam3_checkpoint``), so it is passed
+    # (``sam_checkpoint``, ``fastsam_checkpoint``, ``checkpoint``), so it is passed
     # positionally. SAM 3 takes the VLM inventory ahead of it.
     positional: tuple = (checkpoint,)
 
-    if model == "sam3":
-        # SAM 3 segments what a VLM names, so its configuration carries the
-        # configuration of that VLM rather than a concept list.
+    if model in CONCEPT_MODELS:
+        # SAM 3 and VLM1 segment what a VLM names, so their configuration carries
+        # the configuration of that VLM rather than a concept list.
         llm_config = config.get("LLM_CONFIG_FILE")
         if not llm_config:
-            raise ValueError(f"Missing LLM_CONFIG_FILE in {config_file}, required by SAM 3.")
-        # Imported here: only SAM 3 needs the inventory, and the other backends should
+            raise ValueError(f"Missing LLM_CONFIG_FILE in {config_file}, required by {model}.")
+        # Imported here: only these backends need the inventory, and the others should
         # not pay for importing it.
         from scene_understanding.inventory import ConceptInventory
 
@@ -235,7 +263,7 @@ def create_segmenter(
         inventory = ConceptInventory(create_llm(llm_config), save_dir=save_dir, **inventory_kwargs)
         positional = (inventory, checkpoint)
 
-        for key in SAM3_CONSTRUCTOR_KEYS:
+        for key in CONCEPT_MODELS[model]:
             if config.get(key) is not None:
                 kwargs[key.lower()] = config[key]
 

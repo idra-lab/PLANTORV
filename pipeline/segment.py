@@ -89,8 +89,9 @@ def run(
         )
         logger.debug(f"Segmentation done in {time.time() - start}s")
 
-        # Shows the masks that were actually kept. Only SAM3Model ships a viewer, so this
-        # stays an attribute lookup rather than a direct call: the model above is swappable.
+        # Shows the masks that were actually kept. Only the concept backends (SAM 3, VLM1)
+        # ship a viewer, so this stays an attribute lookup rather than a direct call: the
+        # model above is swappable.
         visualize = getattr(model, "visualize", None)
         if args.view_masks and visualize is not None:
             visualize(image, fid - 1)

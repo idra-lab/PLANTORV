@@ -22,6 +22,7 @@ under torch 2.2.*; in the main `.venv` (torch 2.5) two of its tests fail with
 - **test_depth_pipeline.py**: depth providers (sensor, Depth Anything V2/V3),
   object depth association, back-projection, camera-to-world transform, point clouds.
 - **test_segmentation_config.py**: segmentation factory and YAML provenance.
+- **test_vlm1_model.py**: the Ultralytics VLM1 client of `VLM1Model`, with the network faked.
 - **test_pipeline_artifacts.py**: the on-disk contract between pipeline stages.
 - **test_huggingface_images.py**: multimodal detection in the Hugging Face LLM backend.
 - **test_json_serialization.py**: `utility.json_serialization.to_json_compatible`.

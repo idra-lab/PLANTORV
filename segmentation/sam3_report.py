@@ -1,8 +1,10 @@
-"""Debug dumps and the HTML mask viewer of SAM 3 segmentations.
+"""Debug dumps and the HTML mask viewer of concept segmentations (SAM 3 and VLM1).
 
-Presentation only: nothing here changes what :class:`segmentation.sam3_model.SAM3Model`
-segments. :func:`dump_masks` writes the masks of one prediction for inspection, and
-:func:`render_view` builds the self-contained page ``SAM3Model.visualize`` writes.
+Presentation only: nothing here changes what
+:class:`segmentation.concept_model.ConceptSegmentationModel` segments.
+:func:`dump_masks` writes the masks of one prediction for inspection, and
+:func:`render_view` builds the self-contained page
+``ConceptSegmentationModel.visualize`` writes.
 """
 
 import base64
@@ -277,7 +279,7 @@ def render_view(
         top, bottom = int(ys.min()), int(ys.max()) + 1
         left, right = int(xs.min()), int(xs.max()) + 1
 
-        # Deliberately not `SAM3Model._crop`: that boosts contrast for the annotator,
+        # Deliberately not `ConceptSegmentationModel._crop`: that boosts contrast for the annotator,
         # which shifts the colours this page exists to let you check.
         cut = image[top:bottom, left:right] * mask[top:bottom, left:right, None]
 
