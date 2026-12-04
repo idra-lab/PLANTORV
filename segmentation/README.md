@@ -45,7 +45,7 @@ interface is `segment`, which additionally returns the concept each mask was fou
 ## Segmentation configuration
 
 Which model runs, and everything that decides what it produces, comes from a YAML file in
-[segmentation/conf/](conf/), the way `LLM/conf/` selects an LLM. Swapping model
+[segmentation/conf/](conf/), the way `llm_interface/conf/` selects an LLM. Swapping model
 means pointing `--segmenter-config` at another file:
 
 ```bash
@@ -201,11 +201,11 @@ each one, already labelled with the phrase that found it. It has its own class,
 the inventory shows the scene to a VLM, which decides what the phrases should be:
 
 ```python
-from LLM.llm_factory import create_llm
+from llm_interface.llm_factory import create_llm
 from scene_understanding.inventory import ConceptInventory
 from segmentation.sam3_model import SAM3Model
 
-inventory = ConceptInventory(create_llm("LLM/conf/azure_gpt52.yaml"))
+inventory = ConceptInventory(create_llm("llm_interface/conf/azure_gpt52.yaml"))
 sam = SAM3Model(inventory, "models/sam/sam3.pt", save_dir=..., device="cuda")
 masks, bboxes, labels = sam.segment(image)   # labels[i] is the concept that found masks[i]
 ```

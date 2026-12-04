@@ -35,7 +35,7 @@ annotator or another depth backend costs one run of that stage alone:
 
 ```bash
 python3 -m pipeline.annotate --input-dir output/output_segmentation --output-dir output \
-    --llm-config LLM/conf/azure_claude-opus46.yaml
+    --llm-config llm_interface/conf/azure_claude-opus46.yaml
 ```
 
 Run all three in a row when nothing is being swapped:
@@ -92,7 +92,7 @@ run in either order and either can run again on its own.
 | `--depth-process-res` | `504` | Depth Anything 3 processing resolution |
 
 Every flag belongs to the stage that uses it, and `plantorv.py` accepts all of them.
-`pipeline/annotate.py` takes `--llm-config` (default: `LLM/conf/azure_gpt52.yaml`) for
+`pipeline/annotate.py` takes `--llm-config` (default: `llm_interface/conf/azure_gpt52.yaml`) for
 `--annotator gpt`, and `--dam-model`, `--dam-device`, `--dam-query`, `--dam-temperature`,
 `--dam-top-p` and `--dam-max-new-tokens` for `--annotator dam`. `pipeline/segment.py` takes
 `--segmenter-config`; run any script with `--help` for the exact defaults.

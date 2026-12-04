@@ -10,7 +10,7 @@
     "../depth",
     "../mapping",
     "../scene_understanding",
-    "../LLM",
+    "../llm_interface",
     "../evaluation",
     "../aruco",
     "../utility"

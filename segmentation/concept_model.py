@@ -260,7 +260,7 @@ class ConceptSegmentationModel(SegmentationModel):
         """Build the model from an LLM YAML configuration file.
 
         The configuration file carries the model, the endpoint, the credentials
-        and the request parameters (see ``LLM/conf``), and also selects the
+        and the request parameters (see ``llm_interface/conf``), and also selects the
         backend, exactly as it does for the annotator.
 
         Parameters

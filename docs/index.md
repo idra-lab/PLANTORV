@@ -21,7 +21,7 @@ api/mapping
 :maxdepth: 2
 :caption: LLM backbone
 
-api/LLM
+api/llm_interface
 ```
 
 ```{toctree}

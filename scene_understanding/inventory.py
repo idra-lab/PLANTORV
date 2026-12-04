@@ -2,7 +2,7 @@
 
 This is the first half of concept segmentation (see
 :class:`segmentation.sam3_model.SAM3Model`, the second half). A VLM -- any
-:class:`~LLM.llm_base.BaseLLM` that accepts images -- is shown the whole scene and
+:class:`~llm_interface.llm_base.BaseLLM` that accepts images -- is shown the whole scene and
 asked for the things in it as short noun phrases. When a task is configured it is
 also asked which of those the task needs. SAM 3 then segments exactly those phrases.
 
@@ -21,8 +21,8 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import yaml
 from PIL import Image
 
-from LLM.llm_base import BaseLLM
-from LLM.llm_factory import create_llm
+from llm_interface.llm_base import BaseLLM
+from llm_interface.llm_factory import create_llm
 from utility.utility import logger
 
 # Few-shot pairs steering how the VLM phrases the concepts. Data rather than
@@ -203,7 +203,7 @@ class ConceptInventory:
         Parameters
         ----------
         llm_config_file : str or Path
-            Path of the YAML configuration file describing the VLM (see ``LLM/conf``).
+            Path of the YAML configuration file describing the VLM (see ``llm_interface/conf``).
         llm_overrides : dict or None
             Forwarded to the backend's ``from_config``, e.g. ``{"params": {"seed": 7}}``.
         kwargs : dict

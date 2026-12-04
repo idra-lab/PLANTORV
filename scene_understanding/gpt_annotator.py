@@ -5,15 +5,15 @@ from typing import Any, Optional, Union
 import numpy as np
 from PIL import Image
 
-from LLM.llm_base import BaseLLM
-from LLM.llm_factory import create_llm
+from llm_interface.llm_base import BaseLLM
+from llm_interface.llm_factory import create_llm
 from scene_understanding.annotator import Annotator
 from utility.utility import logger
 
 """GPT Model for tagging and description"""
 
 DEFAULT_LLM_CONFIG_FILE = (
-    Path(__file__).resolve().parent.parent / "LLM" / "conf" / "azure_gpt52.yaml"
+    Path(__file__).resolve().parent.parent / "llm_interface" / "conf" / "azure_gpt52.yaml"
 )
 # - The tags should be ONLY one of the following ones: "Robotic arm", "Blue tray", "Red Tray", "Red Lego block", "Blue Lego block", "Orange Lego block", "Yellow Lego block".
 
@@ -88,13 +88,13 @@ class GPTAnnotator(Annotator):
         Build a GPTAnnotator from an LLM YAML configuration file.
 
         The configuration file carries the model, the endpoint, the credentials and the request
-        parameters (see ``LLM/conf``), and also selects the backend: pointing this at
+        parameters (see ``llm_interface/conf``), and also selects the backend: pointing this at
         ``claude-46-opus.yaml`` instead of ``azure_gpt52.yaml`` swaps the provider.
 
         Parameters
         ----------
         llm_config_file : Union[str, Path]
-            The path of the YAML configuration file. Defaults to ``LLM/conf/azure_gpt52.yaml``.
+            The path of the YAML configuration file. Defaults to ``llm_interface/conf/azure_gpt52.yaml``.
         prompt : str
             The instructions sent with every pair of images.
         **overrides : Any

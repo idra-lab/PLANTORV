@@ -3,7 +3,7 @@
 set -euo pipefail
 
 SEG_MODELS=("fastsam-s" "sam21-l" "sam1-h") # This must correspond to the names in the segmentation/conf folder
-LLM_MODELS=("azure_gpt54") # This must correspond to the names in the LLM/conf folder
+LLM_MODELS=("azure_gpt54") # This must correspond to the names in the llm_interface/conf folder
 DEPTH_METHODS=("sensor" "monocular") # These are the --depth-source values, `python3 -m pipeline.estimate_depth --help`.
 DEPTH_ASSOCIATION_METHODS=("mask-median" "bbox-center") # These are the methods to associate the depth with the segmentation mask, `python3 -m pipeline.estimate_depth --help`.
 
@@ -87,7 +87,7 @@ for SEG_MODEL in "${SEG_MODELS[@]}"; do
         # The log sits inside annotations/, so the copy below carries it into every run directory.
         run_timed "annotation ${SEG_MODEL} ${LLM_MODEL}" ${ANNOTATION_DIR}/annotation.log \
             python3 -m pipeline.annotate \
-                --llm-config LLM/conf/${LLM_MODEL}.yaml \
+                --llm-config llm_interface/conf/${LLM_MODEL}.yaml \
                 --input-dir results_seg/output_segmentation_${SEG_MODEL}/output_segmentation \
                 --output-dir ${ANNOTATION_DIR}
 

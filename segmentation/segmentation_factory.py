@@ -1,6 +1,6 @@
 """Build the segmentation backend a YAML configuration file asks for.
 
-The counterpart of :mod:`LLM.llm_factory` for the segmentation side. A file in
+The counterpart of :mod:`llm_interface.llm_factory` for the segmentation side. A file in
 ``segmentation/conf`` carries everything that decides what a run produces -- the
 backend, its checkpoint, the arguments forwarded to it and the thresholds that
 decide which masks are kept -- so swapping model means pointing
@@ -36,8 +36,8 @@ detector's boxes into masks, plus the settings of the Ultralytics API::
 from pathlib import Path
 from typing import Any, Dict, Optional, Type, Union
 
-from LLM.llm_base import load_config_file
-from LLM.llm_factory import create_llm
+from llm_interface.llm_base import load_config_file
+from llm_interface.llm_factory import create_llm
 from segmentation.segmentation import SegmentationModel
 from utility.utility import logger
 

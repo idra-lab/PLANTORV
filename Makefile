@@ -12,7 +12,7 @@ O3DML_VENV ?= .venv-o3dml
 # Packages the API documentation covers. sphinx-apidoc is run once per package: pointing
 # it at the project root instead would make the root itself a namespace package and
 # prefix every module with `plantorv.`, which is not an importable name.
-DOC_PACKAGES ?= segmentation scene_understanding depth mapping LLM utility aruco evaluation pipeline
+DOC_PACKAGES ?= segmentation scene_understanding depth mapping llm_interface utility aruco evaluation pipeline
 
 .PHONY: install install-dev install-o3dml format format-check lint typecheck check test docs docs-api docs-serve clean
 
@@ -74,7 +74,8 @@ docs-serve: docs-api
 docs-api:
 	for pkg in $(DOC_PACKAGES); do \
 		$(SPHINX_APIDOC) -f -e -M --implicit-namespaces -o docs/api $$pkg \
-			"$$pkg/conf" "$$pkg/examples" "$$pkg/__pycache__" "$$pkg/run_evaluation_old.py"; \
+			"$$pkg/conf" "$$pkg/examples" "$$pkg/__pycache__" "$$pkg/run_evaluation_old.py" \
+			"$$pkg/docs" "llm_interface/utility"; \
 	done
 	rm -f docs/api/modules.rst
 

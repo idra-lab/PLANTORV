@@ -35,7 +35,7 @@ from PIL import Image
 from ultralytics.models.sam import Predictor as SAMPredictor
 from ultralytics.models.sam import SAM2Predictor
 
-from LLM.llm_base import load_llm_env
+from llm_interface.llm_base import load_llm_env
 from scene_understanding.inventory import ConceptInventory
 from segmentation.concept_model import DEFAULT_MERGE_GAP, ConceptSegmentationModel
 from segmentation.sam_model import SAM2_CHECKPOINTS, SAM_CHECKPOINTS

@@ -36,7 +36,8 @@ extensions = [
 ]
 
 templates_path = ["_templates"]
-exclude_patterns = ["_build"]
+# llm_backbone.md is written for GitHub, whose relative links Sphinx cannot resolve.
+exclude_patterns = ["_build", "llm_backbone.md"]
 
 ## AUTODOC #############################################################################################################
 

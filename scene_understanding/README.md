@@ -5,7 +5,7 @@ Second stage of the pipeline: gives every segmented object a `tag` and a `descri
 
 | annotator | flag | runs | needs |
 |-----------|------|------|-------|
-| [`GPTAnnotator`](#remote-vision-llm) | `--annotator gpt` (default) | any image-capable backend of the [LLM backbone](../LLM/README.md), chosen with `--llm-config` | that backend's credentials |
+| [`GPTAnnotator`](#remote-vision-llm) | `--annotator gpt` (default) | any image-capable backend of the [LLM backbone](../docs/llm_backbone.md), chosen with `--llm-config` | that backend's credentials |
 | [`DAMAnnotator`](#local-describe-anything) | `--annotator dam` | NVIDIA DAM-3B, locally | the DAM-3B checkpoint and a CUDA GPU |
 
 ```bash
@@ -34,7 +34,7 @@ relative to its neighbours:
 ```python
 from scene_understanding.gpt_annotator import GPTAnnotator
 
-gpt = GPTAnnotator.from_config("LLM/conf/azure_gpt52.yaml")
+gpt = GPTAnnotator.from_config("llm_interface/conf/azure_gpt52.yaml")
 image_dict = gpt.annotate(image, rgb_masks, bboxes, masks=sam.last_masks)
 ```
 
@@ -93,15 +93,17 @@ noncommercial model license.
 
 [`ConceptInventory`](inventory.py) is not an annotator: it runs during segmentation, for the
 concept backends (`SAM3Model` and `VLM1Model`). It shows the whole frame to a VLM of the
-[LLM backbone](../LLM/README.md) and asks for the things in it, as short noun phrases those
+[LLM backbone](../docs/llm_backbone.md) and asks for the things in it, as short noun phrases those
 models can ground. With a task configured (`TASK` in the segmentation YAML), it also reports
 which phrases the task needs.
 
 ```python
-from LLM.llm_factory import create_llm
+from llm_interface.llm_factory import create_llm
 from scene_understanding.inventory import ConceptInventory
 
-inventory = ConceptInventory(create_llm("LLM/conf/azure_gpt52.yaml"), task="pick up the wrench")
+inventory = ConceptInventory(
+    create_llm("llm_interface/conf/azure_gpt52.yaml"), task="pick up the wrench"
+)
 concepts, task_relevant = inventory.concepts_for(image)
 ```
 

@@ -22,5 +22,5 @@ source /home/enrico.saccon/plantorv/.venv/bin/activate
 
 ./exec_eval.sh
 
-# LLM_MODEL=hf_Qwen_Qwen3.6-35B-A3B && python3 evaluation/only_vlm.py --llm-config LLM/conf/${LLM_MODEL}.yaml --output-dir results_only_${LLM_MODEL} --aruco-dir output_aruco
+# LLM_MODEL=hf_Qwen_Qwen3.6-35B-A3B && python3 evaluation/only_vlm.py --llm-config llm_interface/conf/${LLM_MODEL}.yaml --output-dir results_only_${LLM_MODEL} --aruco-dir output_aruco
 

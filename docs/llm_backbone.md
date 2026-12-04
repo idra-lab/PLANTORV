@@ -1,7 +1,10 @@
 # LLM backbone
 
 A backend-agnostic layer in front of every remote or local language model the pipeline
-talks to. Two callers use it:
+talks to. It lives in its own repository,
+[idra-lab/llm_interface](https://github.com/idra-lab/llm_interface), included here as the
+[llm_interface/](../llm_interface/) submodule; its own README covers the layer in general.
+This page covers how PLANTORV uses it. Two callers use it:
 
 - `GPTAnnotator`, which tags and describes each object (see
   [scene_understanding/](../scene_understanding/README.md));
@@ -10,11 +13,11 @@ talks to. Two callers use it:
 
 The local `DAMAnnotator` loads DAM directly and does not use this layer.
 
-In short: a YAML file in [conf/](conf/) picks the provider, the model and the credentials,
+In short: a YAML file in [llm_interface/conf/](../llm_interface/conf/) picks the provider, the model and the credentials,
 and every caller takes that file through `--llm-config` or `LLM_CONFIG_FILE`:
 
 ```bash
-python3 -m pipeline.annotate --llm-config LLM/conf/gemini_2-0_flash.yaml
+python3 -m pipeline.annotate --llm-config llm_interface/conf/gemini_2-0_flash.yaml
 ```
 
 - [Package layout](#package-layout)
@@ -24,7 +27,7 @@ python3 -m pipeline.annotate --llm-config LLM/conf/gemini_2-0_flash.yaml
 
 ## Package layout
 
-- [`LLM/llm_base.py`](llm_base.py) — `BaseLLM`, the interface every backend implements.
+- [`llm_interface/llm_base.py`](../llm_interface/llm_base.py) — `BaseLLM`, the interface every backend implements.
   The public surface is `from_config`, `query(message, images=...)` and `prepare`; a
   backend fills in how to build its client, send messages and read the reply. Backends that
   accept images set `SUPPORTS_IMAGES = True`, which both the annotator and `ConceptInventory`
@@ -33,12 +36,12 @@ python3 -m pipeline.annotate --llm-config LLM/conf/gemini_2-0_flash.yaml
   the environment file the whole layer reads. Every stage script calls it so `--env-file`
   and `--no-env-file` reach the backends;
   see [Configure the `.env` file](../README.md#configure-the-env-file).
-- [`LLM/llm_factory.py`](llm_factory.py) — `create_llm(config_file)`, which picks the
+- [`llm_interface/llm_factory.py`](../llm_interface/llm_factory.py) — `create_llm(config_file)`, which picks the
   class. An explicit `PROVIDER` key wins; otherwise the provider is inferred from the
   config.
-- `LLM/LLM<Provider>/` — one package per backend: Azure OpenAI, OpenAI, Anthropic,
+- `llm_interface/LLM<Provider>/` — one package per backend: Azure OpenAI, OpenAI, Anthropic,
   Gemini, GLM, Hugging Face, and vLLM.
-- [`LLM/conf/`](conf/) — one YAML file per model, containing all the necessary configuration.
+- [`llm_interface/conf/`](../llm_interface/conf/) — one YAML file per model, containing all the necessary configuration.
 
 ## Which backends accept images
 
@@ -72,7 +75,7 @@ serve it with vLLM's OpenAI-compatible server and point the OpenAI backend at it
 
 **The YAML file carries everything the model needs**, including which environment variables
 hold the credentials, through its `ENDPOINT_ENV` and `API_KEY_NAME` keys — see
-[LLM/conf/azure_gpt52.yaml](conf/azure_gpt52.yaml):
+[llm_interface/conf/azure_gpt52.yaml](../llm_interface/conf/azure_gpt52.yaml):
 
 ```yaml
 LLM_VERSION : "gpt-5.2-chat"           # the deployment name
@@ -95,7 +98,7 @@ live in configuration, and switching model or provider is a matter of pointing
 `--llm-config` somewhere else:
 
 ```bash
-python3 -m pipeline.annotate --llm-config LLM/conf/gemini_2-0_flash.yaml
+python3 -m pipeline.annotate --llm-config llm_interface/conf/gemini_2-0_flash.yaml
 ```
 
 ## Credentials
@@ -110,7 +113,7 @@ provider means different variables. The bundled Azure files read:
 | `AZURE_OPENAI_ENDPOINT` | Base URL of your Azure OpenAI resource |
 | `AZURE_OPENAI_API_KEY` | API key for that resource |
 
-`configure_env` in [llm_base.py](llm_base.py) chooses the file the whole layer reads, and
+`configure_env` in [llm_base.py](../llm_interface/llm_base.py) chooses the file the whole layer reads, and
 every stage script calls it, so the stage flags reach the backends too:
 
 | flag | effect |
@@ -118,3 +121,13 @@ every stage script calls it, so the stage flags reach the backends too:
 | *(none)* | the project root's `.env` is used |
 | `--env-file other.env` | `other.env` is read instead by the pipeline and any LLM backend |
 | `--no-env-file` | no file is read at all; only the shell environment is used |
+
+Outside the stage scripts, for example in a notebook or a one-off script, nothing has called
+`configure_env`, and the layer then looks for a `.env` next to its own module, inside
+`llm_interface/`, not in the project root. Call it yourself first:
+
+```python
+from llm_interface.llm_base import configure_env
+
+configure_env(".env")  # the project root's .env, as the stage scripts do
+```

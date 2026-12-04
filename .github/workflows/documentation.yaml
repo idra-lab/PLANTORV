@@ -21,6 +21,11 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      # Only the LLM layer: requirements.txt includes its requirements and the API docs
+      # cover it. The ROS submodules are not needed here and use SSH URLs.
+      - name: Fetch the llm_interface submodule
+        run: git submodule update --init --depth 1 llm_interface
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
