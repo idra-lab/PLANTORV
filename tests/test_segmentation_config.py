@@ -28,6 +28,7 @@ def test_the_backend_is_read_from_the_model_key() -> None:
     assert infer_model({"MODEL": "SAM-2"}) == "sam"
     assert infer_model({"MODEL": "fast_sam"}) == "fastsam"
     assert infer_model({"MODEL": "sam3"}) == "sam3"
+    assert infer_model({"MODEL": "VLM-1"}) == "vlm1"
 
 
 def test_the_backend_falls_back_to_the_checkpoint_name() -> None:
@@ -77,7 +78,7 @@ def test_every_shipped_config_names_a_backend_and_a_checkpoint() -> None:
     ):
         config = yaml.safe_load(path.read_text())
 
-        assert infer_model(config) in ("sam", "fastsam", "sam3"), path
+        assert infer_model(config) in ("sam", "fastsam", "sam3", "vlm1"), path
         assert config.get("CHECKPOINT"), path
 
         backend = resolve_class(infer_model(config))
@@ -144,6 +145,45 @@ def test_sam3_receives_the_vlm_inventory_before_the_checkpoint(
     assert checkpoint == "models/sam/sam3.pt"
     assert recorded["kwargs"]["merge_gap"] == 3
     assert not {"llm", "inventory", "task", "examples_file"} & set(recorded["kwargs"])
+
+
+def test_vlm1_gets_the_inventory_and_its_api_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # VLM1 is built like SAM 3, inventory first, and also takes the API keys.
+    recorded = {}
+
+    class _FakeBackend:
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            recorded["args"] = args
+            recorded["kwargs"] = kwargs
+
+    import segmentation.segmentation_factory as factory
+    from scene_understanding.inventory import ConceptInventory
+
+    monkeypatch.setattr(factory, "resolve_class", lambda model: _FakeBackend)
+    monkeypatch.setattr(
+        factory, "create_llm", lambda path: SimpleNamespace(SUPPORTS_IMAGES=True, path=path)
+    )
+
+    factory.create_segmenter(
+        _config(
+            tmp_path,
+            MODEL="vlm1",
+            CHECKPOINT="models/sam/sam2.1_l.pt",
+            LLM_CONFIG_FILE="LLM/conf/azure_gpt52.yaml",
+            VLM_MODEL="vlm-4b",
+            API_KEY_NAME="MY_KEY",
+            MERGE_GAP=2,
+        )
+    )
+
+    inventory, checkpoint = recorded["args"]
+    assert isinstance(inventory, ConceptInventory)
+    assert checkpoint == "models/sam/sam2.1_l.pt"
+    assert recorded["kwargs"]["vlm_model"] == "vlm-4b"
+    assert recorded["kwargs"]["api_key_name"] == "MY_KEY"
+    assert recorded["kwargs"]["merge_gap"] == 2
 
 
 def test_the_other_backends_take_only_the_checkpoint(

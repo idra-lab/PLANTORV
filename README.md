@@ -35,9 +35,9 @@ The pipeline is four stages, each with its own section below:
 | Depth estimation | attaches a 3D position to each object | [Depth estimation](#depth-estimation) |
 | Evaluation | scores the result against ArUco ground truth | [Useful Commands](#useful-commands) |
 
-The default segmentation models are geometric and do not use an LLM. SAM 3 optionally uses
-the backend-agnostic [LLM Backbone](#llm-backbone) to name concepts before segmentation;
-the remote scene annotator uses the same layer.
+The default segmentation models are geometric and do not use an LLM. SAM 3 and VLM1
+optionally use the backend-agnostic [LLM Backbone](#llm-backbone) to name concepts before
+segmentation; the remote scene annotator uses the same layer.
 
 ----
 
@@ -62,6 +62,7 @@ the remote scene annotator uses the same layer.
   - [FastSAMModel](#fastsammodel)
   - [SAM 3](#sam-3)
     - [Getting the weights](#getting-the-weights)
+  - [VLM1](#vlm1)
 - [Scene Understanding](#scene-understanding)
   - [Remote vision LLM](#remote-vision-llm)
   - [Local Describe Anything](#local-describe-anything)
@@ -94,6 +95,8 @@ the remote scene annotator uses the same layer.
   credentials needed)
 - For SAM 3 only: a Hugging Face account with approved access to the gated weights (see
   [Getting the weights](#getting-the-weights))
+- For VLM1 only: an Ultralytics Platform API key and network access to
+  `api.ultralytics.com` (see [VLM1](#vlm1))
 
 ## Setup
 
@@ -182,6 +185,7 @@ cp .env.example .env
 AZURE_OPENAI_ENDPOINT=https://<your-resource-name>.openai.azure.com/
 AZURE_OPENAI_API_KEY=<your-azure-openai-api-key>
 HF_TOKEN=<your-hugging-face-token>
+ULTRALYTICS_API_KEY=<your-ultralytics-platform-api-key>
 ```
 
 | Variable                | Read by                                                | Description                                       |
@@ -189,6 +193,7 @@ HF_TOKEN=<your-hugging-face-token>
 | `AZURE_OPENAI_ENDPOINT` | [LLM/LLMAzureOpenAI/](LLM/LLMAzureOpenAI/LLMAzureOpenAI.py) | Base URL of your Azure OpenAI resource        |
 | `AZURE_OPENAI_API_KEY`  | [LLM/LLMAzureOpenAI/](LLM/LLMAzureOpenAI/LLMAzureOpenAI.py) | API key for that resource                     |
 | `HF_TOKEN`              | Hugging Face tooling                                    | Required for gated SAM 3; optional for public model downloads |
+| `ULTRALYTICS_API_KEY`   | [segmentation/vlm1_model.py](segmentation/vlm1_model.py) | Ultralytics Platform API key; only needed for VLM1 |
 
 Those two Azure names are not hardcoded — the YAML config defines which variables to read, so
 a different backend means different variables. See [LLM Backbone](#llm-backbone).
@@ -213,8 +218,8 @@ variables from the root `.env`. They share these flags:
 - `pipeline/estimate_depth.py` - third stage: reads the same directory and gives every object a position and a distance, from the depth images of `--depth-dir` or from a monocular estimator.
 - `plantorv.py` - runs the three in a row into one `--output-dir`, for when nothing is being swapped.
 - `pipeline/` - what the stages share: `artifacts.py` defines the files they exchange, `cli.py` the options they have in common.
-- `segmentation/` - `SegmentationModel` base class, `SAMModel` (SAM 1, MobileSAM, SAM 2 and SAM 2.1) and `FastSAMModel`, all run through Ultralytics to produce a background mask and per-object crops. `SAM3Model` sits alongside them and works differently: a VLM names the things in the scene and SAM 3 segments those concepts, so its masks arrive already labelled.
-- `scene_understanding/` - the shared `Annotator` interface, remote `GPTAnnotator`, local mask-based `DAMAnnotator`, and `ConceptInventory` (`inventory.py`), which asks the VLM for the concepts SAM 3 segments; its phrasing examples are in `scene_understanding/conf/concept_prompts.yaml`.
+- `segmentation/` - `SegmentationModel` base class, `SAMModel` (SAM 1, MobileSAM, SAM 2 and SAM 2.1) and `FastSAMModel`, all run through Ultralytics to produce a background mask and per-object crops. `ConceptSegmentationModel` (`concept_model.py`) works differently: a VLM names the things in the scene and a subclass grounds those concepts, so its masks arrive already labelled. Its two subclasses are `SAM3Model`, where SAM 3 segments the phrases directly, and `VLM1Model`, where the hosted Ultralytics VLM1 detector boxes them and SAM turns each box into a mask.
+- `scene_understanding/` - the shared `Annotator` interface, remote `GPTAnnotator`, local mask-based `DAMAnnotator`, and `ConceptInventory` (`inventory.py`), which asks the VLM for the concepts SAM 3 and VLM1 segment; its phrasing examples are in `scene_understanding/conf/concept_prompts.yaml`.
 - `LLM/` - backend-agnostic LLM layer (`BaseLLM`, one package per provider, YAML configs in `LLM/conf/`).
 - `mapping/` - RGB-D camera calibration (hardcoded Femto Mega intrinsics) and depth-to-color projection utilities.
 - `aruco/` - ArUco marker detection, pose estimation, camera/config YAML files, and marker generation.
@@ -227,13 +232,14 @@ variables from the root `.env`. They share these flags:
 
 ## LLM Backbone
 
-The configurable remote backends used by `GPTAnnotator` and `SAM3Model` go through
+The configurable remote backends used by `GPTAnnotator` and `ConceptInventory` (the
+concept list for SAM 3 and VLM1) go through
 [LLM/](LLM/). The local `DAMAnnotator` loads DAM directly and does not use this layer.
 
 - [`LLM/llm_base.py`](LLM/llm_base.py) — `BaseLLM`, the interface every backend implements.
   The public surface is `from_config`, `query(message, images=...)` and `prepare`; a
   backend fills in how to build its client, send messages and read the reply. Backends that
-  accept images set `SUPPORTS_IMAGES = True`, which both the annotator and `SAM3Model`
+  accept images set `SUPPORTS_IMAGES = True`, which both the annotator and `ConceptInventory`
   require and check at construction — see [Which backends accept
   images](#which-backends-accept-images). `configure_env(path, load=...)` in `llm_base` — chooses
   the environment file the whole layer reads. Every stage script calls it so `--env-file`
@@ -310,8 +316,9 @@ Every segmentation model implements `SegmentationModel`
 returns one cropped RGB image and bounding box per object. `pipeline/segment.py` calls them in
 that order, so the models are interchangeable from the pipeline's point of view.
 
-`SAM3Model` also implements them, but its real interface is `segment`, which additionally
-returns the concept each mask was found by — see [SAM 3](#sam-3).
+The concept backends, `SAM3Model` and `VLM1Model`, also implement them, but their real
+interface is `segment`, which additionally returns the concept each mask was found by — see
+[SAM 3](#sam-3) and [VLM1](#vlm1).
 
 ### Segmentation configuration
 
@@ -325,13 +332,14 @@ python3 -m pipeline.segment --segmenter-config segmentation/conf/fastsam-s.yaml
 
 | key | meaning |
 |-----|---------|
-| `MODEL` | `sam`, `fastsam` or `sam3`. Inferred from `CHECKPOINT` when absent |
+| `MODEL` | `sam`, `fastsam`, `sam3` or `vlm1`. Inferred from `CHECKPOINT` when absent, except for `vlm1` |
 | `CHECKPOINT` | Path of the weights |
 | `SEGMENTATION_CONFIG` | Forwarded to the backend as-is: `points_stride` for SAM, `conf`/`iou`/`imgsz` for FastSAM and SAM 3 |
 | `FILTERS` | The thresholds deciding which masks are kept |
 
-SAM 3 reads three more, since a VLM names the concepts it segments: `LLM_CONFIG_FILE`,
-`EXAMPLES_FILE` and `MERGE_GAP` (plus optional `TASK` and `CONCEPTS`).
+SAM 3 and VLM1 read three more, since a VLM names the concepts they segment:
+`LLM_CONFIG_FILE`, `EXAMPLES_FILE` and `MERGE_GAP` (plus optional `TASK` and `CONCEPTS`).
+VLM1 also reads the API settings listed in [VLM1](#vlm1).
 
 `FILTERS` is the block that matters most. The area windows and IoU cuts that decide which of
 the masks a model produced survive used to be literals inside
@@ -490,7 +498,8 @@ masks that `individual_mask` then filters down with area, border and IoU heurist
 is asked for **concepts**: it takes short noun phrases and returns every region matching
 each one, already labelled with the phrase that found it. It has its own class,
 [segmentation/sam3_model.py](segmentation/sam3_model.py), which drives Ultralytics'
-`SAM3SemanticPredictor` and takes a `ConceptInventory`
+`SAM3SemanticPredictor`. Like [VLM1](#vlm1) it builds on `ConceptSegmentationModel`
+([segmentation/concept_model.py](segmentation/concept_model.py)) and takes a `ConceptInventory`
 ([scene_understanding/inventory.py](scene_understanding/inventory.py)) in its constructor —
 the inventory shows the scene to a VLM, which decides what the phrases should be:
 
@@ -552,9 +561,72 @@ token is present.
 > phrasing examples it injects are in
 > [scene_understanding/conf/concept_prompts.yaml](scene_understanding/conf/concept_prompts.yaml).
 >
-> As a safety net, `SAM3Model` merges masks that share a concept and touch, which puts a
-> row of bricks returned brick-by-brick back together. Tune it with `merge_gap` (measured
-> in pixels, `0` disables the functionality).
+> As a safety net, `ConceptSegmentationModel` (so both SAM 3 and VLM1) merges masks that
+> share a concept and touch, which puts a row of bricks returned brick-by-brick back
+> together. Tune it with `merge_gap` (measured in pixels, `0` disables the functionality).
+
+### VLM1
+
+Docs: [Ultralytics VLM1 2B](https://platform.ultralytics.com/models/vlm-2b),
+[Platform API](https://docs.ultralytics.com/platform/api/).
+
+| model | `VLM_MODEL` | runs on | config |
+|-------|-------------|---------|--------|
+| Ultralytics VLM1 2B | `vlm-2b` | Ultralytics' servers | [segmentation/conf/vlm1-2b.yaml](segmentation/conf/vlm1-2b.yaml) |
+| Ultralytics VLM1 4B | `vlm-4b` | Ultralytics' servers | [segmentation/conf/vlm1-4b.yaml](segmentation/conf/vlm1-4b.yaml) |
+
+`VLM1Model` ([segmentation/vlm1_model.py](segmentation/vlm1_model.py)) is SAM 3's sibling: the
+same `ConceptInventory` names the things in the scene, but the phrases are grounded in two
+steps instead of one. VLM1, a hosted open-vocabulary detector, gets the frame and the phrases
+as class names and returns one labelled box per instance. Each box then goes to SAM 1 or
+SAM 2 as a box prompt, which turns it into a mask. VLM1 returns boxes only: no masks, no
+descriptions, no confidence scores.
+
+```python
+from segmentation.vlm1_model import VLM1Model
+
+sam = VLM1Model(inventory, "models/sam/sam2.1_l.pt", vlm_model="vlm-2b", device="cuda")
+masks, bboxes, labels = sam.segment(image)   # same contract as SAM3Model.segment
+```
+
+Both classes inherit from `ConceptSegmentationModel`
+([segmentation/concept_model.py](segmentation/concept_model.py)), which holds everything
+except the grounding step: the inventory call, the merging of touching regions, the cache,
+the crops, `obtain_bg`/`individual_mask` and the `--view-masks` viewer. A subclass implements
+two methods, `_load` (check the checkpoint and build the predictor) and `_infer` (phrases in,
+masks, boxes and labels out).
+
+VLM1 needs an Ultralytics Platform API key (Settings > API Keys on
+[platform.ultralytics.com](https://platform.ultralytics.com)), stored in `.env` as
+`ULTRALYTICS_API_KEY`; see [Configure the `.env` file](#configure-the-env-file). The
+configuration reads these keys on top of the SAM 3 ones:
+
+| key | meaning |
+|-----|---------|
+| `CHECKPOINT` | A SAM 1 or SAM 2 checkpoint, used to turn boxes into masks. `MODEL: "vlm1"` is required, since the checkpoint name alone selects `SAMModel` |
+| `VLM_MODEL` | `vlm-2b` (faster) or `vlm-4b` (slightly more accurate) |
+| `API_KEY_NAME` | Environment variable holding the key. Default `ULTRALYTICS_API_KEY` |
+| `ENDPOINT`, `TIMEOUT`, `MAX_RETRY` | Where and how patiently to call the API |
+| `MIN_CONFIDENCE` | Drops detections scored below it; has no effect while the API returns no scores |
+| `SEGMENTATION_CONFIG` | Forwarded to the SAM box predictor. `conf: 0.0` keeps a mask for every box |
+
+To try it on a single frame, put the frame in its own folder (the stage reads directories)
+and open the viewer:
+
+```bash
+mkdir -p one_image && cp dataset/rgb/rgb_dataset_20.png one_image/
+python3 -m pipeline.segment --input-dir one_image --output-dir output_vlm1_test \
+    --segmenter-config segmentation/conf/vlm1-2b.yaml --view-masks   # add --device cpu without CUDA
+```
+
+> **Every frame is uploaded to `api.ultralytics.com`.** VLM1 has no downloadable weights
+> and cannot run offline. The API caps a request at 4.5 MB, so `VLM1Model` sends frames as
+> JPEG and shrinks them if needed, and allows 100 requests per minute per account; a `429`
+> or `503` is retried. VLM1 is free on the Platform for a limited time.
+>
+> VLM1 can return the same region twice under two phrases, for example a card as both
+> `"box"` and `"lego brick"`. SAM 3's NMS removes such pairs, while `VLM1Model` currently
+> keeps both, so check the viewer when comparing the two.
 
 ## Scene Understanding
 
@@ -846,8 +918,8 @@ python3 -m pipeline.segment --debug-masks
 This writes overlays and individual masks under
 `<output-dir>/segmentation_outputs/debug/` and logs why each mask was kept or dropped.
 `--view-masks` is different: it writes a self-contained view of the final masks, but only
-`SAM3Model` implements that viewer. With any configuration other than a SAM 3 one, the flag
-has no output.
+the concept backends (`SAM3Model`, `VLM1Model`) implement that viewer. With any configuration
+other than a SAM 3 or VLM1 one, the flag has no output.
 
 ### Depth utilities
 
