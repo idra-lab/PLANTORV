@@ -37,7 +37,7 @@ plus an evaluation against ArUco ground truth. Every component has its own READM
 | Evaluation | scores the result against ArUco ground truth | `evaluation/run_evaluation.py` | [evaluation/](evaluation/README.md) |
 
 The default segmentation models are geometric and do not use an LLM. SAM 3 and VLM1 use
-the backend-agnostic [LLM backbone](LLM/README.md) to name concepts before segmentation;
+the backend-agnostic [LLM backbone](docs/llm_backbone.md) to name concepts before segmentation;
 the remote scene annotator uses the same layer.
 
 ----
@@ -80,7 +80,7 @@ the remote scene annotator uses the same layer.
 
 Each stage writes its result to disk and the next one reads it, so any stage can be rerun
 with another model without redoing the ones before it. Both VLMs go through the
-[LLM backbone](LLM/README.md), so the provider is a configuration file.
+[LLM backbone](docs/llm_backbone.md), so the provider is a configuration file.
 
 ### Example on one frame
 
@@ -132,7 +132,7 @@ the masks in the browser.
 - An NVIDIA GPU with CUDA is the default. The remote-LLM pipeline supports
   `--device cpu`, but DAM generation and PointTransformer inference require CUDA.
 - For `pipeline/annotate.py --annotator gpt`: an Azure OpenAI resource with a vision-capable
-  chat deployment, or another image-capable backend from the [LLM backbone](LLM/README.md)
+  chat deployment, or another image-capable backend from the [LLM backbone](docs/llm_backbone.md)
 - For `pipeline/annotate.py --annotator dam`: the local DAM-3B checkpoint (no remote LLM
   credentials needed)
 - For SAM 3 only: a Hugging Face account with approved access to the gated weights (see
@@ -143,6 +143,16 @@ the masks in the browser.
 ## Setup
 
 ### Install dependencies
+
+The LLM layer is a git submodule, [llm_interface/](llm_interface/), so clone with
+`--recurse-submodules`, or fetch it in an existing clone:
+
+```bash
+git clone --recurse-submodules git@github.com:idra-lab/PLANTORV.git
+git submodule update --init llm_interface   # in a clone made without the flag
+```
+
+Then install:
 
 ```bash
 python3 -m venv .venv
@@ -208,13 +218,13 @@ ULTRALYTICS_API_KEY=<your-ultralytics-platform-api-key>
 
 | Variable | Read by | Description |
 |----------|---------|-------------|
-| `AZURE_OPENAI_ENDPOINT` | [LLM/LLMAzureOpenAI/](LLM/LLMAzureOpenAI/LLMAzureOpenAI.py) | Base URL of your Azure OpenAI resource |
-| `AZURE_OPENAI_API_KEY` | [LLM/LLMAzureOpenAI/](LLM/LLMAzureOpenAI/LLMAzureOpenAI.py) | API key for that resource |
+| `AZURE_OPENAI_ENDPOINT` | [llm_interface/LLMAzureOpenAI/](llm_interface/LLMAzureOpenAI/LLMAzureOpenAI.py) | Base URL of your Azure OpenAI resource |
+| `AZURE_OPENAI_API_KEY` | [llm_interface/LLMAzureOpenAI/](llm_interface/LLMAzureOpenAI/LLMAzureOpenAI.py) | API key for that resource |
 | `HF_TOKEN` | Hugging Face tooling | Required for gated SAM 3; optional for public model downloads |
 | `ULTRALYTICS_API_KEY` | [segmentation/vlm1_model.py](segmentation/vlm1_model.py) | Ultralytics Platform API key; only needed for VLM1 |
 
 Those two Azure names are not hardcoded — each LLM YAML file says which variables to read,
-so a different backend means different variables. See [LLM/](LLM/README.md#credentials).
+so a different backend means different variables. See [LLM backbone](docs/llm_backbone.md#credentials).
 
 `HF_TOKEN` is not needed for the default SAM or DAM checkpoints. It is required for gated
 `sam3.pt` unless `hf auth login` already stored a token.
@@ -243,7 +253,7 @@ The model each stage uses comes from a flag, so trying another one reruns that s
 | stage | choose with | for example |
 |-------|-------------|-------------|
 | Segmentation | `--segmenter-config segmentation/conf/<model>.yaml` | `sam21-l`, `fastsam-s`, `sam3`, `vlm1-2b` |
-| Scene understanding | `--annotator gpt --llm-config LLM/conf/<model>.yaml`, or `--annotator dam` | `azure_gpt52`, `claude-46-opus` |
+| Scene understanding | `--annotator gpt --llm-config llm_interface/conf/<model>.yaml`, or `--annotator dam` | `azure_gpt52`, `claude-46-opus` |
 | Depth estimation | `--depth-source`, `--depth-association` | `sensor` / `monocular`, `bbox-center` / `mask-median` |
 
 Add `--device cpu` on a machine without CUDA. Frames are numbered PNGs; the results end up in
@@ -269,7 +279,7 @@ See [aruco/](aruco/README.md) and [evaluation/](evaluation/README.md).
 | `scene_understanding/` | The annotators, remote `GPTAnnotator` and local `DAMAnnotator`, and `ConceptInventory`, which names the concepts SAM 3 and VLM1 segment | [scene_understanding/](scene_understanding/README.md) |
 | `depth/` | Depth sources (sensor, Depth Anything V2 and 3) and the per-object depth and 3D point | [depth/](depth/README.md) |
 | `mapping/` | Femto Mega calibration, depth-to-colour reprojection, point-cloud generation | [mapping/](mapping/README.md) |
-| `LLM/` | Backend-agnostic LLM layer: `BaseLLM`, one package per provider, YAML configs in `LLM/conf/` | [LLM/](LLM/README.md) |
+| `llm_interface/` | Git submodule ([idra-lab/llm_interface](https://github.com/idra-lab/llm_interface)): the backend-agnostic LLM layer, `BaseLLM`, one package per provider, YAML configs in `llm_interface/conf/` | [LLM backbone](docs/llm_backbone.md) |
 | `aruco/` | ArUco marker detection and generation, the ground truth of the evaluation | [aruco/](aruco/README.md) |
 | `evaluation/` | Matching, metrics, the VLM-only baseline and the paper tables | [evaluation/](evaluation/README.md) |
 | `scripts/` | Checkpoint installer, depth and mask previews, cluster jobs | [scripts/](scripts/README.md) |

@@ -51,7 +51,7 @@ python3 -m evaluation.only_vlm --rebuild-from-raw   # re-read earlier raw answer
 
 Annotations already on disk are reused, so an interrupted run only pays for the frames that
 are missing; `--overwrite` queries every frame again. The model is chosen with
-`--llm-config`, as for the annotator (see [LLM/](../LLM/README.md)).
+`--llm-config`, as for the annotator (see [LLM backbone](../docs/llm_backbone.md)).
 
 ## Paper tables
 

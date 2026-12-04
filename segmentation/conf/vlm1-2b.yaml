@@ -6,7 +6,7 @@
 # read from the environment variable API_KEY_NAME names, in .env or the shell.
 MODEL: "vlm1"
 CHECKPOINT: "models/sam/sam2.1_l.pt"
-LLM_CONFIG_FILE: "LLM/conf/azure_gpt52.yaml"
+LLM_CONFIG_FILE: "llm_interface/conf/azure_gpt52.yaml"
 EXAMPLES_FILE: "scene_understanding/conf/concept_prompts.yaml"
 
 VLM_MODEL: "vlm-2b"

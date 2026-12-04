@@ -131,7 +131,7 @@ def test_sam3_receives_the_vlm_inventory_before_the_checkpoint(
             tmp_path,
             MODEL="sam3",
             CHECKPOINT="models/sam/sam3.pt",
-            LLM_CONFIG_FILE="LLM/conf/azure_gpt52.yaml",
+            LLM_CONFIG_FILE="llm_interface/conf/azure_gpt52.yaml",
             TASK="pick up the wrench",
             EXAMPLES_FILE=None,
             MERGE_GAP=3,
@@ -140,7 +140,7 @@ def test_sam3_receives_the_vlm_inventory_before_the_checkpoint(
 
     inventory, checkpoint = recorded["args"]
     assert isinstance(inventory, ConceptInventory)
-    assert cast(Any, inventory.llm).path == "LLM/conf/azure_gpt52.yaml"
+    assert cast(Any, inventory.llm).path == "llm_interface/conf/azure_gpt52.yaml"
     assert inventory.task == "pick up the wrench"
     assert checkpoint == "models/sam/sam3.pt"
     assert recorded["kwargs"]["merge_gap"] == 3
@@ -171,7 +171,7 @@ def test_vlm1_gets_the_inventory_and_its_api_settings(
             tmp_path,
             MODEL="vlm1",
             CHECKPOINT="models/sam/sam2.1_l.pt",
-            LLM_CONFIG_FILE="LLM/conf/azure_gpt52.yaml",
+            LLM_CONFIG_FILE="llm_interface/conf/azure_gpt52.yaml",
             VLM_MODEL="vlm-4b",
             API_KEY_NAME="MY_KEY",
             MERGE_GAP=2,

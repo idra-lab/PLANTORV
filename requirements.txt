@@ -45,7 +45,7 @@ torchaudio==2.5.1+cu121
 # without this line pip is free to leave a build compiled against a different torch.
 xformers==0.0.28.post3
 
-# The local models of LLM/conf/hf_*.yaml. Version 5 is what knows the image-text-to-text
+# The local models of llm_interface/conf/hf_*.yaml. Version 5 is what knows the image-text-to-text
 # architectures of the Qwen 3.5/3.6 and Gemma 4 checkpoints; on 4.57 their configuration
 # cannot even be parsed. Depth Anything V2 is unaffected: AutoImageProcessor and
 # AutoModelForDepthEstimation behave the same across the major version.
@@ -79,4 +79,4 @@ pyyaml
 python-dotenv
 loguru
 
--r LLM/requirements.txt
+-r llm_interface/requirements.txt

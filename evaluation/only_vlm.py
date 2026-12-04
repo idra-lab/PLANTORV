@@ -42,8 +42,8 @@ from typing import Any, Iterable, Optional
 from PIL import Image
 
 from evaluation import run_evaluation
-from LLM.llm_base import BaseLLM, configure_env
-from LLM.llm_factory import create_llm
+from llm_interface.llm_base import BaseLLM, configure_env
+from llm_interface.llm_factory import create_llm
 from scene_understanding.gpt_annotator import DEFAULT_LLM_CONFIG_FILE
 from utility.json_serialization import to_json_compatible as convert
 from utility.utility import logger
@@ -642,7 +642,7 @@ def parse_arguments() -> argparse.Namespace:
         "--llm-config",
         type=Path,
         default=Path(DEFAULT_LLM_CONFIG_FILE),
-        help="Path to the LLM YAML configuration file (see LLM/conf).",
+        help="Path to the LLM YAML configuration file (see llm_interface/conf).",
     )
     parser.add_argument("--env-file", type=str, default=".env", help="Path to the environment file")
     parser.add_argument(

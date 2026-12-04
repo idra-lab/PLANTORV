@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from LLM.LLMHuggingFace.LLMHuggingFace import LLMHuggingFace, _looks_multimodal
+from llm_interface.LLMHuggingFace.LLMHuggingFace import LLMHuggingFace, _looks_multimodal
 
 
 def _backend(**config: object) -> LLMHuggingFace:

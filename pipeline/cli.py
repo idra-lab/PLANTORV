@@ -16,7 +16,7 @@ import torch
 
 from depth.depth_anything import DEFAULT_FOCAL_LENGTH_PX
 from depth.depth_factory import DEPTH_SOURCES
-from LLM.llm_base import configure_env
+from llm_interface.llm_base import configure_env
 from mapping.rgbd_mapper import DEFAULT_DEPTH_ASSOCIATION, DEPTH_ASSOCIATIONS
 from scene_understanding.annotator_factory import ANNOTATORS
 from scene_understanding.dam_annotator import DAM_QUERY, DEFAULT_DAM_MODEL_PATH
@@ -119,7 +119,7 @@ def add_annotation_arguments(parser: argparse.ArgumentParser) -> None:
         "--llm-config",
         type=str,
         default=str(DEFAULT_LLM_CONFIG_FILE),
-        help="Path to the LLM YAML configuration file used for annotation (see LLM/conf)",
+        help="Path to the LLM YAML configuration file used for annotation (see llm_interface/conf)",
     )
 
     # Describe Anything. This is the counterpart of --llm-config: there the model is

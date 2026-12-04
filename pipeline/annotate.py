@@ -8,7 +8,7 @@ costs one run of this script and nothing else.
 
 Two annotators are available. ``--annotator gpt`` sends the full frame and the
 crop of each object to the remote model named by ``--llm-config``, so switching
-model means pointing that flag at another file in ``LLM/conf``. ``--annotator dam``
+model means pointing that flag at another file in ``llm_interface/conf``. ``--annotator dam``
 runs Describe Anything locally over the object masks instead.
 
 Examples
@@ -20,7 +20,7 @@ Annotate a segmentation run with the model of the default configuration::
 Annotate the same run with Claude, without segmenting again::
 
     python3 -m pipeline.annotate --input-dir output/output_segmentation --output-dir output \\
-        --llm-config LLM/conf/azure_claude-opus46.yaml
+        --llm-config llm_interface/conf/azure_claude-opus46.yaml
 """
 
 import argparse
